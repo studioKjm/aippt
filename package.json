@@ -1,0 +1,24 @@
+{
+  "name": "aippt",
+  "version": "1.0.0",
+  "description": "AI-powered PPT generation using Claude Code agents and skills",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "html2pptx": "node .claude/skills/pptx-skill/scripts/html2pptx.cjs",
+    "validate": "node .claude/skills/pptx-skill/scripts/validate-html.js"
+  },
+  "keywords": ["claude", "ppt", "presentation", "ai", "agent"],
+  "author": "Jimin",
+  "license": "MIT",
+  "dependencies": {
+    "pptxgenjs": "^3.12.0",
+    "playwright": "^1.40.0",
+    "sharp": "^0.33.0",
+    "cheerio": "^1.0.0-rc.12",
+    "react-icons": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
