@@ -10,7 +10,11 @@
       "WebSearch",
       "Bash(ls:*)",
       "Bash(npm run html2pptx:*)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(npm run validate:*)",
+      "Skill(frontend-design)",
+      "Bash(mkdir:*)",
+      "Bash(node:*)"
     ]
   }
 }

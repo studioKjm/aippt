@@ -25,9 +25,17 @@ HTML 슬라이드를 PowerPoint (.pptx) 형식으로 변환하는 스킬입니�
 
 2. **변환 실행**
    ```bash
-   node .claude/skills/pptx-skill/scripts/html2pptx.js \
-     --input output/slides/ \
-     --output output/presentation.pptx
+   npm run html2pptx -- --input output/slides/ --output output/presentation.pptx
+   ```
+   
+   또는 차트 데이터 파일이 있는 경우:
+   ```bash
+   npm run html2pptx -- --input output/slides/ --output output/presentation.pptx --charts output/charts.json
+   ```
+   
+   또는 slide-outline.md에서 차트 데이터 추출:
+   ```bash
+   npm run html2pptx -- --input output/slides/ --output output/presentation.pptx --outline output/slide-outline.md
    ```
 
 3. **결과 확인**
@@ -52,9 +60,16 @@ HTML 슬라이드를 PowerPoint (.pptx) 형식으로 변환하는 스킬입니�
 
 **레이아웃**:
 - `<div>`: 배경, 테두리, 그림자
+- `<div class="placeholder">`: 차트 플레이스홀더
 
 **이미지**:
 - `<img>`: 이미지 삽입
+
+**테이블**:
+- `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<td>`, `<th>`: 테이블
+
+**차트**:
+- 플레이스홀더를 통해 차트 삽입 (자동 생성)
 
 ### 지원 CSS 스타일
 

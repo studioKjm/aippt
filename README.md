@@ -1,4 +1,4 @@
-# AI-PPT: AI 기반 프레젠테이션 자동 생성 시스템
+# PPT Agent: AI 기반 프레젠테이션 자동 생성 시스템
 
 Claude Code의 Sub-agent 시스템과 공식 Skill을 활용하여 웹 자료를 조사하고 미려한 PowerPoint 프레젠테이션을 자동으로 생성하는 시스템입니다.
 
@@ -8,6 +8,10 @@ Claude Code의 Sub-agent 시스템과 공식 Skill을 활용하여 웹 자료를
 - **지능형 구조화**: Organizer Agent가 논리적인 프레젠테이션 구조로 정리
 - **전문적인 디자인**: Corporate/Professional 스타일의 미려한 슬라이드
 - **PPTX 자동 변환**: HTML 슬라이드를 PowerPoint 형식으로 변환
+- **차트 자동 생성**: 플레이스홀더 시스템을 통한 차트 자동 삽입 (bar, line, pie, area)
+- **테이블 지원**: HTML 테이블을 PPTX 테이블로 완벽 변환
+- **템플릿 라이브러리**: 7가지 전문 슬라이드 템플릿 제공
+- **디자인 품질 검증**: 40+ 검증 항목으로 품질 보증
 
 ## 시스템 아키텍처
 
@@ -36,7 +40,7 @@ PPTX Skill (PowerPoint 변환)
 
 ```bash
 # 저장소 클론 또는 다운로드
-cd aippt
+cd pptagent
 
 # 의존성 설치
 npm install
@@ -77,14 +81,17 @@ HTML 슬라이드가 이미 있다면:
 # HTML 검증
 npm run validate output/slides/
 
-# PPTX 변환
+# PPTX 변환 (기본)
 npm run html2pptx -- --input output/slides/ --output output/presentation.pptx
+
+# PPTX 변환 (차트 데이터 포함)
+npm run html2pptx -- --input output/slides/ --output output/presentation.pptx --outline output/slide-outline.md
 ```
 
 ## 프로젝트 구조
 
 ```
-aippt/
+pptagent/
 ├── .claude/
 │   ├── agents/                     # 에이전트 정의
 │   │   ├── research-agent.md       # 웹 리서치 에이전트
@@ -159,7 +166,10 @@ HTML 슬라이드를 PowerPoint 형식으로 변환합니다.
 **지원 요소**:
 - 텍스트: `<p>`, `<h1>`-`<h6>`, `<b>`, `<i>`, `<u>`, `<span>`
 - 리스트: `<ul>`, `<ol>`, `<li>`
-- 레이아웃: `<div>` (배경, 테두리)
+- 레이아웃: `<div>` (배경, 테두리, 그림자)
+- 차트: `<div class="placeholder">` (자동 차트 삽입)
+- 테이블: `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<td>`, `<th>`
+- 이미지: `<img>`
 
 **제약사항**:
 - 웹 안전 폰트만 지원 (Arial, Georgia, Verdana 등)

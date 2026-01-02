@@ -54,6 +54,27 @@ model: sonnet
 - 차트/그래프 설명
 - 핵심 인사이트
 - 출처 표기
+- **차트 데이터 정의** (필수):
+```json
+{
+  "chart-1": {
+    "type": "bar",
+    "title": "시장 성장률",
+    "labels": ["2021", "2022", "2023", "2024", "2025"],
+    "series": [
+      {
+        "name": "Market Size (Billion $)",
+        "values": [10, 15, 22, 30, 37]
+      }
+    ],
+    "colors": ["0088CC"],
+    "showTitle": true,
+    "showLegend": true,
+    "catAxisTitle": "Year",
+    "valAxisTitle": "Billion USD"
+  }
+}
+```
 
 #### 결론 슬라이드
 - 핵심 메시지 재확인
@@ -107,6 +128,26 @@ output/ 디렉토리에 `slide-outline.md` 파일 작성
 
 **Supporting Data**: [통계/수치]
 **Visual Suggestion**: [차트/이미지 제안]
+
+**Chart Data** (차트가 필요한 경우):
+```json
+{
+  "chart-1": {
+    "type": "bar|line|pie|area",
+    "title": "차트 제목",
+    "labels": ["라벨1", "라벨2", ...],
+    "series": [
+      {
+        "name": "시리즈 이름",
+        "values": [값1, 값2, ...]
+      }
+    ],
+    "colors": ["0088CC", "00AA44"],
+    "showTitle": true,
+    "showLegend": true
+  }
+}
+```
 
 **One-line Message**: [핵심 메시지]
 

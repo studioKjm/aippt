@@ -104,7 +104,10 @@ function validateTextBoxPosition(slideData, bodyDimensions) {
           if (Array.isArray(el.items)) return el.items.find(item => item.text)?.text || '';
           return '';
         };
-        const textPrefix = getText().substring(0, 50) + (getText().length > 50 ? '...' : '');
+        // UTF-8 안전한 텍스트 추출: Array.from()을 사용하여 유니코드 문자 단위로 처리
+        const fullText = getText();
+        const textArray = Array.from(fullText);
+        const textPrefix = textArray.slice(0, 50).join('') + (textArray.length > 50 ? '...' : '');
 
         errors.push(
           `Text box "${textPrefix}" ends too close to bottom edge ` +
@@ -132,7 +135,31 @@ async function addBackground(slideData, targetSlide, tmpDir) {
 // Helper: Add elements to slide
 function addElements(slideData, targetSlide, pres) {
   for (const el of slideData.elements) {
-    if (el.type === 'image') {
+    if (el.type === 'table') {
+      // 테이블 추가
+      const tableOptions = {
+        x: el.position.x,
+        y: el.position.y,
+        w: el.position.w,
+        h: el.position.h,
+        fontSize: el.style?.fontSize || 14,
+        fontFace: el.style?.fontFace || 'Arial',
+        color: el.style?.color || '000000',
+        border: el.style?.border || { pt: 1, color: '000000' },
+        fill: el.style?.fill || { color: 'FFFFFF' },
+        align: el.style?.align || 'left',
+        valign: el.style?.valign || 'top'
+      };
+      
+      if (el.style?.headerFill) {
+        tableOptions.headerFill = el.style.headerFill;
+      }
+      if (el.style?.headerColor) {
+        tableOptions.headerColor = el.style.headerColor;
+      }
+      
+      targetSlide.addTable(el.rows, tableOptions);
+    } else if (el.type === 'image') {
       let imagePath = el.src.startsWith('file://') ? el.src.replace('file://', '') : el.src;
       targetSlide.addImage({
         path: imagePath,
@@ -166,8 +193,44 @@ function addElements(slideData, targetSlide, pres) {
       if (el.shape.rectRadius > 0) shapeOptions.rectRadius = el.shape.rectRadius;
       if (el.shape.shadow) shapeOptions.shadow = el.shape.shadow;
 
-      targetSlide.addText(el.text || '', shapeOptions);
+      // Shape에 텍스트가 있는 경우 UTF-8 안전 처리
+      let shapeText = el.text || '';
+      if (typeof shapeText === 'string') {
+        shapeText = shapeText.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+        shapeText = shapeText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+        try {
+          shapeText = shapeText.normalize('NFC'); // NFC 정규화
+        } catch (e) {
+          // normalize가 지원되지 않는 환경에서는 그대로 사용
+        }
+      }
+      targetSlide.addText(shapeText, shapeOptions);
     } else if (el.type === 'list') {
+      // UTF-8 안전한 리스트 아이템 처리: HTML 태그 제거 및 정규화
+      const cleanItems = el.items.map(item => {
+        if (typeof item === 'string') {
+          let cleanText = item.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+          cleanText = cleanText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+          try {
+            cleanText = cleanText.normalize('NFC'); // NFC 정규화
+          } catch (e) {
+            // normalize가 지원되지 않는 환경에서는 그대로 사용
+          }
+          return cleanText;
+        } else if (typeof item === 'object' && item.text) {
+          // text runs 형식인 경우
+          let cleanText = item.text.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+          cleanText = cleanText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+          try {
+            cleanText = cleanText.normalize('NFC'); // NFC 정규화
+          } catch (e) {
+            // normalize가 지원되지 않는 환경에서는 그대로 사용
+          }
+          return { ...item, text: cleanText };
+        }
+        return item;
+      });
+      
       const listOptions = {
         x: el.position.x,
         y: el.position.y,
@@ -184,7 +247,7 @@ function addElements(slideData, targetSlide, pres) {
         margin: el.style.margin
       };
       if (el.style.margin) listOptions.margin = el.style.margin;
-      targetSlide.addText(el.items, listOptions);
+      targetSlide.addText(cleanItems, listOptions);
     } else {
       // Check if text is single-line (height suggests one line)
       const lineHeight = el.style.lineSpacing || el.style.fontSize * 1.2;
@@ -235,7 +298,44 @@ function addElements(slideData, targetSlide, pres) {
       if (el.style.rotate !== undefined) textOptions.rotate = el.style.rotate;
       if (el.style.transparency !== null && el.style.transparency !== undefined) textOptions.transparency = el.style.transparency;
 
-      targetSlide.addText(el.text, textOptions);
+      // UTF-8 안전한 텍스트 처리: 배열(runs)과 문자열 모두 처리
+      let cleanText = el.text;
+      if (Array.isArray(cleanText)) {
+        // text runs 배열인 경우
+        cleanText = cleanText.map(run => {
+          if (typeof run === 'string') {
+            let text = run.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+            text = text.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+            try {
+              text = text.normalize('NFC'); // NFC 정규화
+            } catch (e) {
+              // normalize가 지원되지 않는 환경에서는 그대로 사용
+            }
+            return text;
+          } else if (typeof run === 'object' && run.text) {
+            let text = run.text.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+            text = text.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+            try {
+              text = text.normalize('NFC'); // NFC 정규화
+            } catch (e) {
+              // normalize가 지원되지 않는 환경에서는 그대로 사용
+            }
+            return { ...run, text: text };
+          }
+          return run;
+        });
+      } else if (typeof cleanText === 'string') {
+        // 일반 문자열인 경우
+        cleanText = cleanText.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+        cleanText = cleanText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+        try {
+          cleanText = cleanText.normalize('NFC'); // NFC 정규화
+        } catch (e) {
+          // normalize가 지원되지 않는 환경에서는 그대로 사용
+        }
+      }
+
+      targetSlide.addText(cleanText, textOptions);
     }
   }
 }
@@ -424,10 +524,31 @@ async function extractSlideData(page) {
 
         const isText = node.nodeType === Node.TEXT_NODE || node.tagName === 'BR';
         if (isText) {
-          const text = node.tagName === 'BR' ? '\n' : textTransform(node.textContent.replace(/\s+/g, ' '));
+          // textContent는 이미 HTML 태그가 제거된 순수 텍스트이지만, 혹시 모를 경우를 대비해 추가 정리
+          let rawText = node.tagName === 'BR' ? '\n' : node.textContent;
+          // 공백 정규화 (연속된 공백을 하나로)
+          rawText = rawText.replace(/\s+/g, ' ');
+          // 텍스트 변환 적용
+          let text = textTransform(rawText);
+          // UTF-8 안전한 텍스트 처리: HTML 태그 제거 및 정규화
+          text = text.replace(/<[^>]*>/g, ''); // HTML 태그 제거 (혹시 모를 경우 대비)
+          // 제어 문자 제거 (단, \n은 유지)
+          text = text.replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F-\x9F]/g, '');
+          try {
+            text = text.normalize('NFC'); // NFC 정규화
+          } catch (e) {
+            // normalize가 지원되지 않는 환경에서는 그대로 사용
+          }
           const prevRun = runs[runs.length - 1];
           if (prevNodeIsText && prevRun) {
+            // UTF-8 안전한 텍스트 연결: 문자열 연결은 안전하지만 정규화 확인
             prevRun.text += text;
+            // 연결 후 다시 정규화 (혹시 모를 경우 대비)
+            try {
+              prevRun.text = prevRun.text.normalize('NFC');
+            } catch (e) {
+              // normalize가 지원되지 않는 환경에서는 그대로 사용
+            }
           } else {
             runs.push({ text, options: { ...baseOptions } });
           }
@@ -478,12 +599,29 @@ async function extractSlideData(page) {
       });
 
       // Trim leading space from first run and trailing space from last run
+      // UTF-8 안전한 텍스트 처리: 정규화된 문자열 사용
       if (runs.length > 0) {
         runs[0].text = runs[0].text.replace(/^\s+/, '');
         runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
       }
 
-      return runs.filter(r => r.text.length > 0);
+      // 텍스트 정규화: UTF-8 안전성을 보장하고 HTML 태그 제거
+      return runs
+        .filter(r => r.text && r.text.length > 0)
+        .map(r => {
+          // HTML 태그 제거 (혹시 모를 경우 대비)
+          let cleanText = r.text.replace(/<[^>]*>/g, '');
+          // 제어 문자 제거
+          cleanText = cleanText.replace(/[\x00-\x1F\x7F-\x9F]/g, '');
+          // 텍스트 정규화 (NFC 정규화)
+          try {
+            cleanText = cleanText.normalize('NFC');
+          } catch (e) {
+            // normalize가 지원되지 않는 환경에서는 그대로 사용
+          }
+          return { ...r, text: cleanText };
+        })
+        .filter(r => r.text.length > 0);
     };
 
     // Extract background from body (image or color)
@@ -574,6 +712,107 @@ async function extractSlideData(page) {
         return;
       }
 
+      // Extract tables
+      if (el.tagName === 'TABLE') {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const rows = [];
+          const thead = el.querySelector('thead');
+          const tbody = el.querySelector('tbody') || el;
+          const computed = window.getComputedStyle(el);
+          
+          // 헤더 행 처리
+          if (thead) {
+            const headerRow = [];
+            const headerCells = thead.querySelectorAll('th, td');
+            headerCells.forEach(cell => {
+              const cellComputed = window.getComputedStyle(cell);
+              let cellText = cell.textContent.trim();
+              // UTF-8 안전한 텍스트 처리: HTML 태그 제거 및 정규화
+              cellText = cellText.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+              cellText = cellText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+              try {
+                cellText = cellText.normalize('NFC'); // NFC 정규화
+              } catch (e) {
+                // normalize가 지원되지 않는 환경에서는 그대로 사용
+              }
+              headerRow.push({
+                text: cellText,
+                options: {
+                  bold: true,
+                  color: rgbToHex(cellComputed.color),
+                  fill: { color: rgbToHex(cellComputed.backgroundColor) || 'E8E8E8' }
+                }
+              });
+            });
+            if (headerRow.length > 0) rows.push(headerRow);
+          }
+          
+          // 본문 행 처리
+          const bodyRows = tbody.querySelectorAll('tr');
+          bodyRows.forEach(row => {
+            const rowData = [];
+            const cells = row.querySelectorAll('td, th');
+            cells.forEach(cell => {
+              const cellComputed = window.getComputedStyle(cell);
+              const runs = parseInlineFormatting(cell, {});
+              // UTF-8 안전한 텍스트 처리
+              if (runs.length > 0) {
+                // runs 배열인 경우 이미 parseInlineFormatting에서 정규화됨
+                rowData.push({
+                  text: runs,
+                  options: {
+                    color: rgbToHex(cellComputed.color),
+                    fill: { color: rgbToHex(cellComputed.backgroundColor) || 'FFFFFF' }
+                  }
+                });
+              } else {
+                // 일반 텍스트인 경우
+                let cellText = cell.textContent.trim();
+                cellText = cellText.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+                cellText = cellText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+                try {
+                  cellText = cellText.normalize('NFC'); // NFC 정규화
+                } catch (e) {
+                  // normalize가 지원되지 않는 환경에서는 그대로 사용
+                }
+                rowData.push({
+                  text: cellText,
+                  options: {
+                    color: rgbToHex(cellComputed.color),
+                    fill: { color: rgbToHex(cellComputed.backgroundColor) || 'FFFFFF' }
+                  }
+                });
+              }
+            });
+            if (rowData.length > 0) rows.push(rowData);
+          });
+          
+          if (rows.length > 0) {
+            elements.push({
+              type: 'table',
+              rows: rows,
+              position: {
+                x: pxToInch(rect.left),
+                y: pxToInch(rect.top),
+                w: pxToInch(rect.width),
+                h: pxToInch(rect.height)
+              },
+              style: {
+                fontSize: pxToPoints(computed.fontSize),
+                fontFace: computed.fontFamily.split(',')[0].replace(/['"]/g, '').trim(),
+                color: rgbToHex(computed.color),
+                border: { pt: 1, color: rgbToHex(computed.borderColor) || '000000' },
+                fill: { color: rgbToHex(computed.backgroundColor) || 'FFFFFF' },
+                align: computed.textAlign === 'start' ? 'left' : computed.textAlign
+              }
+            });
+            processed.add(el);
+            return;
+          }
+        }
+      }
+
       // Extract images
       if (el.tagName === 'IMG') {
         const rect = el.getBoundingClientRect();
@@ -602,10 +841,15 @@ async function extractSlideData(page) {
         // Validate: Check for unwrapped text content in DIV
         for (const node of el.childNodes) {
           if (node.nodeType === Node.TEXT_NODE) {
-            const text = node.textContent.trim();
+            let text = node.textContent.trim();
+            // HTML 태그 제거 (혹시 모를 경우 대비)
+            text = text.replace(/<[^>]*>/g, '');
             if (text) {
+              // UTF-8 안전한 텍스트 추출: Array.from()을 사용하여 유니코드 문자 단위로 처리
+              const textArray = Array.from(text);
+              const textPrefix = textArray.slice(0, 50).join('') + (textArray.length > 50 ? '...' : '');
               errors.push(
-                `DIV element contains unwrapped text "${text.substring(0, 50)}${text.length > 50 ? '...' : ''}". ` +
+                `DIV element contains unwrapped text "${textPrefix}". ` +
                 'All text must be wrapped in <p>, <h1>-<h6>, <ul>, or <ol> tags to appear in PowerPoint.'
               );
             }
@@ -757,8 +1001,9 @@ async function extractSlideData(page) {
           const isLast = idx === liElements.length - 1;
           const runs = parseInlineFormatting(li, { breakLine: false });
           // Clean manual bullets from first run
-          if (runs.length > 0) {
-            runs[0].text = runs[0].text.replace(/^[•\-\*▪▸]\s*/, '');
+          // UTF-8 안전: 정규식은 유니코드 문자를 올바르게 처리함
+          if (runs.length > 0 && runs[0].text) {
+            runs[0].text = runs[0].text.replace(/^[•\-\*▪▸○●◆◇■□]\s*/, '');
             runs[0].options.bullet = { indent: textIndent };
           }
           // Set breakLine on last run
@@ -807,8 +1052,11 @@ async function extractSlideData(page) {
 
       // Validate: Check for manual bullet symbols in text elements (not in lists)
       if (el.tagName !== 'LI' && /^[•\-\*▪▸○●◆◇■□]\s/.test(text.trimStart())) {
+        // UTF-8 안전한 텍스트 추출: Array.from()을 사용하여 유니코드 문자 단위로 처리
+        const textArray = Array.from(text);
+        const textPrefix = textArray.slice(0, 20).join('') + (textArray.length > 20 ? '...' : '');
         errors.push(
-          `Text element <${el.tagName.toLowerCase()}> starts with bullet symbol "${text.substring(0, 20)}...". ` +
+          `Text element <${el.tagName.toLowerCase()}> starts with bullet symbol "${textPrefix}". ` +
           'Use <ul> or <ol> lists instead of manual bullet symbols.'
         );
         return;
@@ -869,7 +1117,16 @@ async function extractSlideData(page) {
       } else {
         // Plain text - inherit CSS formatting
         const textTransform = computed.textTransform;
-        const transformedText = applyTextTransform(text, textTransform);
+        let transformedText = applyTextTransform(text, textTransform);
+        
+        // UTF-8 안전한 텍스트 처리: HTML 태그 제거 및 정규화
+        transformedText = transformedText.replace(/<[^>]*>/g, ''); // HTML 태그 제거
+        transformedText = transformedText.replace(/[\x00-\x1F\x7F-\x9F]/g, ''); // 제어 문자 제거
+        try {
+          transformedText = transformedText.normalize('NFC'); // NFC 정규화
+        } catch (e) {
+          // normalize가 지원되지 않는 환경에서는 그대로 사용
+        }
 
         const isBold = computed.fontWeight === 'bold' || parseInt(computed.fontWeight) >= 600;
 

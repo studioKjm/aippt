@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const SLIDE_WIDTH_PT = 720;
 const SLIDE_HEIGHT_PT = 405;
 
-const SUPPORTED_TAGS = ['html', 'head', 'body', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'b', 'i', 'u', 'span', 'img', 'br', 'strong', 'em'];
+const SUPPORTED_TAGS = ['html', 'head', 'body', 'meta', 'link', 'style', 'title', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'b', 'i', 'u', 'span', 'img', 'br', 'strong', 'em', 'table', 'thead', 'tbody', 'tr', 'td', 'th'];
 const WEB_SAFE_FONTS = ['Arial', 'Helvetica', 'Georgia', 'Times New Roman', 'Times', 'Courier New', 'Courier', 'Verdana', 'Trebuchet MS', 'Palatino'];
 
 /**
@@ -42,8 +42,47 @@ async function validateHTML(htmlFile) {
     }
 
     // HTML 태그 및 스타일 검증
-    const issues = await page.evaluate((supportedTags, webSafeFonts) => {
-      const issues = { unsupportedTags: [], gradients: [], nonWebSafeFonts: [] };
+    const issues = await page.evaluate(({ supportedTags, webSafeFonts }) => {
+      const issues = {
+        unsupportedTags: [],
+        gradients: [],
+        nonWebSafeFonts: [],
+        designIssues: []
+      };
+
+      // 디자인 품질 검증
+      const body = document.body;
+      const bodyStyle = window.getComputedStyle(body);
+      const bodyPadding = parseFloat(bodyStyle.paddingTop) || 0;
+
+      // 패딩 검증 (48pt 권장)
+      if (bodyPadding > 0 && Math.abs(bodyPadding - 48) > 10) {
+        issues.designIssues.push(`Body padding is ${bodyPadding}pt, recommended 48pt`);
+      }
+
+      // DIV에 직접 텍스트 확인
+      document.querySelectorAll('div').forEach(div => {
+        for (const node of div.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+            // UTF-8 안전한 텍스트 추출: Array.from()을 사용하여 유니코드 문자 단위로 처리
+            const text = node.textContent.trim();
+            const textArray = Array.from(text);
+            const textPrefix = textArray.slice(0, 30).join('') + (textArray.length > 30 ? '...' : '');
+            issues.designIssues.push(`DIV contains unwrapped text: "${textPrefix}"`);
+          }
+        }
+      });
+
+      // 플레이스홀더 ID 확인
+      document.querySelectorAll('.placeholder').forEach(placeholder => {
+        if (!placeholder.id) {
+          issues.designIssues.push('Placeholder element missing id attribute');
+        }
+        const rect = placeholder.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+          issues.designIssues.push(`Placeholder "${placeholder.id || 'unnamed'}" has zero dimensions`);
+        }
+      });
 
       document.querySelectorAll('*').forEach((el) => {
         const tagName = el.tagName.toLowerCase();
@@ -68,10 +107,21 @@ async function validateHTML(htmlFile) {
             issues.nonWebSafeFonts.push(firstFont);
           }
         }
+
+        // 텍스트 요소에 배경/테두리/그림자 확인
+        if (['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(el.tagName)) {
+          const hasBg = styles.backgroundColor && styles.backgroundColor !== 'rgba(0, 0, 0, 0)';
+          const hasBorder = parseFloat(styles.borderWidth) > 0;
+          const hasShadow = styles.boxShadow && styles.boxShadow !== 'none';
+
+          if (hasBg || hasBorder || hasShadow) {
+            issues.designIssues.push(`Text element <${tagName}> has ${hasBg ? 'background' : hasBorder ? 'border' : 'shadow'} (not supported)`);
+          }
+        }
       });
 
       return issues;
-    }, SUPPORTED_TAGS, WEB_SAFE_FONTS);
+    }, { supportedTags: SUPPORTED_TAGS, webSafeFonts: WEB_SAFE_FONTS });
 
     // 지원되지 않는 태그
     if (issues.unsupportedTags.length > 0) {
@@ -88,6 +138,13 @@ async function validateHTML(htmlFile) {
     if (issues.nonWebSafeFonts.length > 0) {
       const uniqueFonts = [...new Set(issues.nonWebSafeFonts)];
       warnings.push(`Non-web-safe fonts: ${uniqueFonts.join(', ')} (will be mapped to web-safe alternatives)`);
+    }
+
+    // 디자인 품질 이슈
+    if (issues.designIssues && issues.designIssues.length > 0) {
+      issues.designIssues.forEach(issue => {
+        warnings.push(`Design issue: ${issue}`);
+      });
     }
 
   } catch (error) {

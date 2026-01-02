@@ -259,17 +259,45 @@ grid-template-columns: 1fr 2.3fr;
 - 텍스트 스타일 (`color`, `font-size`, `font-weight`, `line-height`)
 - 리스트 (`<ul>`, `<ol>`, `<li>`)
 - 이미지 (`<img>`)
+- 테이블 (`<table>`, `<thead>`, `<tbody>`, `<tr>`, `<td>`, `<th>`)
+- 차트 플레이스홀더 (`<div class="placeholder">`)
 
 ---
+
+## 템플릿 라이브러리
+
+다양한 슬라이드 타입의 템플릿을 제공합니다:
+
+### 타이틀 슬라이드
+- `templates/title-minimal.html` - 미니멀 스타일 (라이트 배경)
+- `templates/title-dark.html` - 다크 스타일 (다크 배경)
+
+### 콘텐츠 슬라이드
+- `templates/content-2col.html` - 2단 레이아웃
+- `templates/content-3col.html` - 3단 레이아웃
+
+### 데이터 슬라이드
+- `templates/data-chart.html` - 차트 중심 레이아웃 (플레이스홀더 포함)
+- `templates/data-stats.html` - 통계 카드 레이아웃
+
+### 기타
+- `templates/table.html` - 테이블 슬라이드
+
+**템플릿 사용법:**
+1. 템플릿 파일을 복사하여 시작
+2. 콘텐츠에 맞게 수정
+3. 색상 팔레트 적용
+4. 텍스트 및 데이터 교체
 
 ## 워크플로우
 
 1. **분석**: `slide-outline.md` 읽고 콘텐츠 파악
 2. **테마 결정**: 색상 팔레트, 전체적인 무드 선택
-3. **구조 설계**: 슬라이드별 레이아웃 타입 결정
-4. **디자인 실행**: 각 슬라이드 HTML 생성
-5. **일관성 검토**: 전체 프레젠테이션의 통일성 확인
-6. **저장**: `output/slides/` 디렉토리에 파일 저장
+3. **템플릿 선택**: 슬라이드 타입에 맞는 템플릿 선택
+4. **구조 설계**: 슬라이드별 레이아웃 타입 결정
+5. **디자인 실행**: 각 슬라이드 HTML 생성 (템플릿 기반)
+6. **일관성 검토**: 전체 프레젠테이션의 통일성 확인
+7. **저장**: `output/slides/` 디렉토리에 파일 저장
 
 ---
 
@@ -406,6 +434,99 @@ output/slides/
 ```
 
 ---
+
+## 차트 플레이스홀더 사용법
+
+HTML 슬라이드에서 차트를 삽입하려면 플레이스홀더를 사용합니다:
+
+```html
+<div class="placeholder" id="chart-1" style="width: 500pt; height: 280pt; background: #f5f5f0; border: 1pt dashed #ccc; border-radius: 4pt;">
+  <!-- 차트가 여기에 자동으로 삽입됩니다 -->
+  <p style="font-size: 12pt; color: #999; text-align: center; margin-top: 120pt;">차트 영역</p>
+</div>
+```
+
+**중요 사항:**
+- `class="placeholder"` 필수
+- `id` 속성 필수 (차트 데이터와 매칭)
+- `slide-outline.md`에 차트 데이터 정의 필요
+- 플레이스홀더 크기는 차트 크기를 결정
+
+**차트 데이터는 `slide-outline.md`에 정의:**
+```json
+{
+  "chart-1": {
+    "type": "bar",
+    "title": "시장 성장률",
+    "labels": ["2021", "2022", "2023", "2024", "2025"],
+    "series": [
+      {
+        "name": "Market Size",
+        "values": [10, 15, 22, 30, 37]
+      }
+    ],
+    "colors": ["0088CC"],
+    "showTitle": true,
+    "showLegend": true
+  }
+}
+```
+
+## 테이블 사용법
+
+HTML 테이블은 자동으로 PPTX 테이블로 변환됩니다:
+
+```html
+<table style="width: 100%; border-collapse: collapse; font-size: 14pt;">
+  <thead>
+    <tr>
+      <th style="background: #1a1a1a; color: #fff; padding: 12pt; text-align: left;">항목</th>
+      <th style="background: #1a1a1a; color: #fff; padding: 12pt; text-align: right;">값</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding: 12pt; border-bottom: 1pt solid #ddd;">항목 1</td>
+      <td style="padding: 12pt; border-bottom: 1pt solid #ddd; text-align: right;">100</td>
+    </tr>
+    <tr>
+      <td style="padding: 12pt; border-bottom: 1pt solid #ddd;">항목 2</td>
+      <td style="padding: 12pt; border-bottom: 1pt solid #ddd; text-align: right;">200</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+## 아이콘 및 그래픽 요소
+
+### Unicode 아이콘 사용
+
+```html
+<p style="font-size: 24pt;">
+  ✓ 완료된 작업
+  → 다음 단계
+  ⚠ 주의사항
+  ℹ 정보
+  ✗ 취소
+</p>
+```
+
+### SVG 아이콘 (이미지로 변환)
+
+1. SVG 파일을 PNG로 변환 (Sharp 사용)
+2. `<img>` 태그로 삽입:
+
+```html
+<img src="icon-check.png" style="width: 24pt; height: 24pt;" alt="Check">
+```
+
+### 이모지 사용
+
+```html
+<p style="font-size: 32pt;">🚀 빠른 성장</p>
+<p style="font-size: 32pt;">📊 데이터 분석</p>
+<p style="font-size: 32pt;">💡 아이디어</p>
+```
 
 ## 팁 & 트릭
 
